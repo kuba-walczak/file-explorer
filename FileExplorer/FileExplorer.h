@@ -27,7 +27,7 @@ struct FileExplorer {
     std::unique_ptr<AddressBar> addressBar;
     std::vector<std::unique_ptr<Custom::Folder>> fileVec;
 
-    sf::RectangleShape barTemp = sf::RectangleShape({1000, 50});
+    sf::RectangleShape barTemp = sf::RectangleShape({1200, 50});
     sf::RectangleShape backTemp = sf::RectangleShape({25, 25});
     sf::RectangleShape fileTemp = sf::RectangleShape({25, 25});
 

@@ -5,11 +5,11 @@
 #include <fmt/base.h>
 
 FileExplorer::FileExplorer(const std::filesystem::path& absolutePath) : absolutePath(absolutePath), addressBar(std::make_unique<AddressBar>(absolutePath)) {
-    window = sf::RenderWindow(sf::VideoMode({1920, 1080}), "FileExplorer", sf::Style::None, sf::State::Windowed);
-    addressBar->setPosition({200, 100});
-    backTemp.setFillColor(sf::Color::Black);
-    fileTemp.setFillColor(sf::Color::Black);
-    backTemp.setPosition({200, 0});
+    window = sf::RenderWindow(sf::VideoMode({1200, 720}), "FileExplorer", sf::Style::None, sf::State::Windowed);
+    addressBar->setPosition({100, 75});
+    backTemp.setFillColor(sf::Color::Red);
+    fileTemp.setFillColor(sf::Color::Green);
+    fileTemp.setPosition({25, 0});
     dragging = false;
     dragOffset = {0, 0};
     fileScrollOffset = 0;
@@ -91,7 +91,7 @@ void FileExplorer::update(FileExplorerManager& fileExplorerManager) {
         window.setPosition(sf::Mouse::getPosition() - dragOffset);
     }
 
-    window.clear(sf::Color::Black);
+    window.clear(sf::Color::Blue);
     addressBar->update(window);
     for (const auto& file : fileVec)
         file->update(window);

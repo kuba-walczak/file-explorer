@@ -11,6 +11,10 @@
 #include <regex>
 #include <thread>
 
+#include <iostream>
+
+#include "fmt/chrono.h"
+
 struct WindowData {
     bool run = true;
 };
@@ -20,8 +24,9 @@ void removeTrayIcon(HWND trayHwnd);
 LRESULT CALLBACK mainWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam);
 LRESULT CALLBACK trayWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam);
 bool isWindowAbove(HWND hwnd1, HWND hwnd2);
+HWND getUEProcessHWND(const std::wstring& titlePrefix);
 
-constexpr auto WIDTH = 7680;
+constexpr auto WIDTH = 2560;
 constexpr auto HEIGHT = 1440;
 
 WNDPROC defaultWndProc = nullptr;
@@ -68,6 +73,9 @@ auto main() -> int {
     addTrayIcon(trayHwnd);
     static WindowData windowData;
     SetWindowLongPtr(trayHwnd, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(&windowData));
+
+    //UE5 WINDOW
+    HWND UEHwnd;
 
     //UTILITY
     MSG msg = {};
@@ -130,10 +138,26 @@ auto main() -> int {
             }
             if (auto keyEvent = event->getIf<sf::Event::KeyPressed>()) {
                 switch (keyEvent->code) {
-                    case sf::Keyboard::Key::W: break;
+                    case sf::Keyboard::Key::U: {
+
+                        PROCESS_INFORMATION pi;
+                        STARTUPINFO si = {sizeof(si)};
+
+                        CreateProcess(L"D:\\Unreal Projects\\Sept2025\\Saved\\StagedBuilds\\Windows\\Sept2025.exe", nullptr, nullptr, nullptr, FALSE, 0, nullptr, nullptr, &si, &pi);
+
+                        std::thread([&UEHwnd]() {
+                            UEHwnd = getUEProcessHWND(L"Sept2025 (");
+                            if (UEHwnd) {
+                                SetWindowLongPtr(UEHwnd, GWL_STYLE, GetWindowLongPtr(UEHwnd, GWL_STYLE) | WS_VISIBLE | ~WS_POPUP | ~WS_CAPTION | ~WS_THICKFRAME);
+                                SetWindowLongPtr(UEHwnd, GWL_EXSTYLE, GetWindowLongPtr(UEHwnd, GWL_EXSTYLE) | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_TRANSPARENT | ~WS_EX_APPWINDOW);
+                                SetWindowPos(UEHwnd,HWND_BOTTOM, 0, 0, 0, 0,SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_FRAMECHANGED | SWP_NOACTIVATE);
+                            }
+                        }).detach();
+                        break;
+                    }
+                    case sf::Keyboard::Key::E: PostMessage(UEHwnd, WM_CLOSE, 0, 0); break;
                 }
             }
-
         }
 
         //CLEAR
@@ -234,4 +258,26 @@ bool isWindowAbove(HWND hwnd1, HWND hwnd2) {
         hwnd = GetNextWindow(hwnd, GW_HWNDNEXT);
     }
     return false;
+}
+
+HWND getUEProcessHWND(const std::wstring& titlePrefix) {
+    int elapsed = 0;
+    while (elapsed < 10000) {
+        HWND hwnd = GetTopWindow(nullptr);
+        while (hwnd) {
+            wchar_t className[256] = {};
+            GetClassNameW(hwnd, className, 256);
+            if (wcscmp(className, L"UnrealWindow") == 0) {
+                wchar_t title[512] = {};
+                GetWindowTextW(hwnd, title, 512);
+                if (wcsstr(title, titlePrefix.c_str()) != nullptr) {
+                    return hwnd;
+                }
+            }
+            hwnd = GetNextWindow(hwnd, GW_HWNDNEXT);
+        }
+        Sleep(100);
+        elapsed += 100;
+    }
+    return nullptr;
 }

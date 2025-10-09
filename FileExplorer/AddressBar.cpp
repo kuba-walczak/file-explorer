@@ -5,7 +5,7 @@
 AddressBar::AddressBar(const std::filesystem::path& absolutePath) : sprite(textureManager.fileExplorerTexMap["AddressBarBackground"]), text(std::make_unique<Text>(absolutePath, Layout::AddressBar)) {}
 
 void AddressBar::update(sf::RenderWindow& window) {
-    window.draw(sprite);
+    //window.draw(sprite);
     text->update(window);
 }
 
