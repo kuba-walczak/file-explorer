@@ -48,30 +48,36 @@ auto main() -> int {
     ix::initNetSystem();
 
     ix::WebSocket ws;
-    ws.setUrl("ws://10.0.0.xxx:8080");
+    ix::WebSocket ws2;
+    ws.setUrl("ws://10.0.0.207:8080");
     ws.setOnMessageCallback([&](const ix::WebSocketMessagePtr& msg) {
         if (msg->type == ix::WebSocketMessageType::Message)
             colorString = msg->str;
     });
     ws.start();
+    ws2.setUrl("ws://10.0.0.212:8080");
+    ws2.setOnMessageCallback([&](const ix::WebSocketMessagePtr& msg) {
+        if (msg->type == ix::WebSocketMessageType::Message)
+            colorString = msg->str;
+    });
+    ws2.start();
 
     //MAIN LOOP
     while (running) {
 
-        while (const auto event = mainWindow.pollEvent()) {}
+        while (mainWindow.pollEvent()) {}
 
         HWND taskbarHwnd = FindWindow(TEXT("Shell_TrayWnd"), nullptr);
-        if (isWindowAbove(mainHwnd, taskbarHwnd))
+        if (isWindowAbove(mainHwnd, taskbarHwnd)) {
             SetWindowPos(mainHwnd, HWND_BOTTOM, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE);
+        }
 
-        //CLEAR
+        //CLEAR AND DISPLAY
         sf::Color color;
         color.r = static_cast<std::uint8_t>(std::stoi(colorString.substr(0, 2), nullptr, 16));
         color.g = static_cast<std::uint8_t>(std::stoi(colorString.substr(2, 2), nullptr, 16));
         color.b = static_cast<std::uint8_t>(std::stoi(colorString.substr(4, 2), nullptr, 16));
         mainWindow.clear(color);
-
-        //DISPLAY
         mainWindow.display();
 
     }
