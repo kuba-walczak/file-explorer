@@ -1,65 +1,35 @@
+#define WIN32_LEAN_AND_MEAN
 #include <SFML/Graphics.hpp>
 #include <windows.h>
 #include <shellapi.h>
-#include <fmt/base.h>
-#include <fmt/format.h>
-#include <shlobj.h>
-#include "FileExplorer/Folder.h"
-#include "DropTarget.h"
-#include "FileExplorerManager.h"
-#include "FileExplorer/FileExplorer.h"
-#include <regex>
-#include <thread>
-
-#include <iostream>
-
-#include "fmt/chrono.h"
-
-struct WindowData {
-    bool run = true;
-};
+#include <string>
+#include <ixwebsocket/IXNetSystem.h>
+#include <ixwebsocket/IXWebSocket.h>
 
 void addTrayIcon(HWND trayHwnd);
 void removeTrayIcon(HWND trayHwnd);
 LRESULT CALLBACK mainWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam);
 LRESULT CALLBACK trayWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam);
 bool isWindowAbove(HWND hwnd1, HWND hwnd2);
-HWND getUEProcessHWND(const std::wstring& titlePrefix);
-
-constexpr auto WIDTH = 2560;
-constexpr auto HEIGHT = 1440;
 
 WNDPROC defaultWndProc = nullptr;
-
-/*void func(const std::filesystem::path& path) {
-    auto tex = sf::Texture();
-    auto clock = sf::Clock();
-    vec.emplace_back(path);
-    fmt::println("{}", clock.getElapsedTime().asSeconds());
-    std::this_thread::sleep_for(std::chrono::seconds(10));
-}
-for (const auto& entry : std::filesystem::directory_iterator("D:\\ProgrammingProjects\\Wallpaper\\Files\\8k")) {
-    std::thread t(func, entry.path());
-    t.detach();
-}*/
+bool running = true;
 
 auto main() -> int {
 
-    //TEXTURES
-    auto placeholder100 = sf::Texture("..\\Files\\Placeholders\\placeholder100.png");
-
     //MAIN WINDOW
-    auto mainWindow = sf::RenderWindow(sf::VideoMode({WIDTH, HEIGHT}), "Wallpaper", sf::Style::None, sf::State::Windowed);
+    SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+    const int screenX = GetSystemMetrics(SM_XVIRTUALSCREEN);
+    const int screenY = GetSystemMetrics(SM_YVIRTUALSCREEN);
+    const unsigned screenW = GetSystemMetrics(SM_CXVIRTUALSCREEN);
+    const unsigned screenH = GetSystemMetrics(SM_CYVIRTUALSCREEN);
+    auto mainWindow = sf::RenderWindow(sf::VideoMode({screenW, screenH}), "Wallpaper", sf::Style::None, sf::State::Windowed);
     mainWindow.setFramerateLimit(240);
     HWND mainHwnd = mainWindow.getNativeHandle();
     defaultWndProc = reinterpret_cast<WNDPROC>(SetWindowLongPtr(mainHwnd, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(mainWndProc)));
     SetWindowLongPtr(mainHwnd, GWL_STYLE, (GetWindowLongPtr(mainHwnd, GWL_STYLE) & ~WS_POPUP));
     SetWindowLongPtr(mainHwnd, GWL_EXSTYLE, GetWindowLongPtr(mainHwnd, GWL_EXSTYLE) | WS_EX_TOOLWINDOW);
-    SetWindowPos(mainHwnd, HWND_BOTTOM, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE);
-    OleInitialize(nullptr);
-    auto dropTarget = new DropTarget(mainHwnd);
-    RegisterDragDrop(mainHwnd, dropTarget);
-    dropTarget->Release();
+    SetWindowPos(mainHwnd, HWND_BOTTOM, screenX, screenY, screenW, screenH, SWP_NOACTIVATE);
 
     //TRANSPARENT TRAY WINDOW
     {
@@ -71,131 +41,40 @@ auto main() -> int {
     }
     HWND trayHwnd = CreateWindowEx(0, TEXT("Tray"), nullptr, 0, 0, 0, 0, 0, HWND_MESSAGE, nullptr, GetModuleHandle(nullptr), nullptr);
     addTrayIcon(trayHwnd);
-    static WindowData windowData;
-    SetWindowLongPtr(trayHwnd, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(&windowData));
-
-    //UE5 WINDOW
-    HWND UEHwnd;
 
     //UTILITY
-    MSG msg = {};
-    auto font = sf::Font("..\\Files\\Font.TTF");
-    auto text = sf::Text(font);
-    text.setPosition({100, 100});
-    text.setString("hello world");
-    auto refresh = sf::Text(font);
-    refresh.setPosition({300, 100});
-    auto fps = sf::Text(font);
-    fps.setPosition({500, 100});
-    auto deltaTime = sf::Clock();
-    auto timeScale = 0.f;
-    auto refreshClock = sf::Clock();
-    auto refreshTimer = 0.f;
-    auto fileExplorerManager = FileExplorerManager();
-    auto folderVec = std::vector<std::unique_ptr<Custom::Folder>>();
+    std::string colorString = std::string("FFFFFF");
 
-    //SPAWN
-    folderVec.push_back(std::make_unique<Custom::Folder>(std::filesystem::path("D:\\test"), Layout::LargeIcons));
-    folderVec.back()->setPosition({1000, 1000});
+    ix::initNetSystem();
+
+    ix::WebSocket ws;
+    ws.setUrl("ws://10.0.0.xxx:8080");
+    ws.setOnMessageCallback([&](const ix::WebSocketMessagePtr& msg) {
+        if (msg->type == ix::WebSocketMessageType::Message)
+            colorString = msg->str;
+    });
+    ws.start();
 
     //MAIN LOOP
-    while (windowData.run) {
+    while (running) {
 
-        timeScale = 60 * deltaTime.restart().asSeconds();
-        refreshTimer += refreshClock.restart().asSeconds();
-
-        /*auto file = std::ofstream("..\\Files\\Save\\Save.txt");
-        file.close();
-        file = std::ofstream("..\\Files\\Save\\Save.txt", std::ios::app);
-        if (file)
-            for (auto& saveElement : saveState)
-                file << saveElement << " ";*/
-
-        while (PeekMessage(&msg, nullptr, 0, 0, PM_REMOVE)) {
-            TranslateMessage(&msg);
-            DispatchMessage(&msg);
-        }
+        while (const auto event = mainWindow.pollEvent()) {}
 
         HWND taskbarHwnd = FindWindow(TEXT("Shell_TrayWnd"), nullptr);
         if (isWindowAbove(mainHwnd, taskbarHwnd))
             SetWindowPos(mainHwnd, HWND_BOTTOM, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE);
 
-        while (auto event = mainWindow.pollEvent()) {
-
-            if (auto mouseClickEvent = event->getIf<sf::Event::MouseButtonPressed>()) {
-                switch (mouseClickEvent->button) {
-                    case sf::Mouse::Button::Left: {
-                        for (auto& folder : folderVec)
-                            if (folder->customBounds().contains(static_cast<sf::Vector2f>(sf::Mouse::getPosition(mainWindow))))
-                                fileExplorerManager.fileExplorerVec.emplace_back(std::make_unique<FileExplorer>(FileExplorer(folder->absolutePath)));
-                        auto mousePos = sf::Mouse::getPosition(mainWindow);
-                        text.setString(fmt::format("{} {}", mousePos.x, mousePos.y));
-                        break;
-                    }
-                    case sf::Mouse::Button::Right: {
-                    }
-                }
-            }
-            if (auto keyEvent = event->getIf<sf::Event::KeyPressed>()) {
-                switch (keyEvent->code) {
-                    case sf::Keyboard::Key::U: {
-
-                        PROCESS_INFORMATION pi;
-                        STARTUPINFO si = {sizeof(si)};
-
-                        CreateProcess(L"D:\\Unreal Projects\\Sept2025\\Saved\\StagedBuilds\\Windows\\Sept2025.exe", nullptr, nullptr, nullptr, FALSE, 0, nullptr, nullptr, &si, &pi);
-
-                        std::thread([&UEHwnd]() {
-                            UEHwnd = getUEProcessHWND(L"Sept2025 (");
-                            if (UEHwnd) {
-                                SetWindowLongPtr(UEHwnd, GWL_STYLE, GetWindowLongPtr(UEHwnd, GWL_STYLE) | WS_VISIBLE | ~WS_POPUP | ~WS_CAPTION | ~WS_THICKFRAME);
-                                SetWindowLongPtr(UEHwnd, GWL_EXSTYLE, GetWindowLongPtr(UEHwnd, GWL_EXSTYLE) | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_TRANSPARENT | ~WS_EX_APPWINDOW);
-                                SetWindowPos(UEHwnd,HWND_BOTTOM, 0, 0, 0, 0,SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_FRAMECHANGED | SWP_NOACTIVATE);
-                            }
-                        }).detach();
-                        break;
-                    }
-                    case sf::Keyboard::Key::E: PostMessage(UEHwnd, WM_CLOSE, 0, 0); break;
-                }
-            }
-        }
-
         //CLEAR
-        mainWindow.clear(sf::Color::Black);
-
-        //REFRESH INFO
-        if (refreshTimer > .5f) {
-            refreshTimer = 0;
-            for (auto& fileExplorer : fileExplorerManager.fileExplorerVec)
-                fileExplorer->refresh();
-        }
-
-        //DRAW SUBWINDOWS
-        for (auto& folder : folderVec)
-            folder->update(mainWindow);
-        for (auto& fileExplorer : fileExplorerManager.fileExplorerVec)
-            fileExplorer->update(fileExplorerManager);
-
-        fileExplorerManager.updateFileExplorerVec();
-
-        //DRAW MAINWINDOW
-        fps.setString(std::to_string(static_cast<int>(60 / timeScale)));
-        refresh.setString(std::to_string(refreshTimer));
-        mainWindow.draw(text);
-        mainWindow.draw(fps);
-        mainWindow.draw(refresh);
+        sf::Color color;
+        color.r = static_cast<std::uint8_t>(std::stoi(colorString.substr(0, 2), nullptr, 16));
+        color.g = static_cast<std::uint8_t>(std::stoi(colorString.substr(2, 2), nullptr, 16));
+        color.b = static_cast<std::uint8_t>(std::stoi(colorString.substr(4, 2), nullptr, 16));
+        mainWindow.clear(color);
 
         //DISPLAY
         mainWindow.display();
 
     }
-
-    RevokeDragDrop(mainHwnd);
-    OleUninitialize();
-    mainWindow.close();
-    for (auto& fileExplorer : fileExplorerManager.fileExplorerVec)
-        fileExplorer->window.close();
-
 }
 
 void addTrayIcon(HWND trayHwnd) {
@@ -225,7 +104,6 @@ LRESULT CALLBACK mainWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) 
 }
 
 LRESULT CALLBACK trayWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
-    auto windowData = reinterpret_cast<WindowData*>(GetWindowLongPtr(hwnd, GWLP_USERDATA));
     switch (msg) {
         case WM_APP + 1:
             switch (lParam) {
@@ -242,8 +120,7 @@ LRESULT CALLBACK trayWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) 
         case WM_COMMAND:
             if (LOWORD(wParam) == 1001) {
                 removeTrayIcon(hwnd);
-                PostQuitMessage(0);
-                windowData->run = false;
+                running = false;
             }
         break;
     }
@@ -258,26 +135,4 @@ bool isWindowAbove(HWND hwnd1, HWND hwnd2) {
         hwnd = GetNextWindow(hwnd, GW_HWNDNEXT);
     }
     return false;
-}
-
-HWND getUEProcessHWND(const std::wstring& titlePrefix) {
-    int elapsed = 0;
-    while (elapsed < 10000) {
-        HWND hwnd = GetTopWindow(nullptr);
-        while (hwnd) {
-            wchar_t className[256] = {};
-            GetClassNameW(hwnd, className, 256);
-            if (wcscmp(className, L"UnrealWindow") == 0) {
-                wchar_t title[512] = {};
-                GetWindowTextW(hwnd, title, 512);
-                if (wcsstr(title, titlePrefix.c_str()) != nullptr) {
-                    return hwnd;
-                }
-            }
-            hwnd = GetNextWindow(hwnd, GW_HWNDNEXT);
-        }
-        Sleep(100);
-        elapsed += 100;
-    }
-    return nullptr;
 }
